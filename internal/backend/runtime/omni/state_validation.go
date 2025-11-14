@@ -131,6 +131,36 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 		return nil
 	}
 
+	validateHostedControlPlane := func(ctx context.Context, res *omni.Cluster) error {
+		hostedCPConfig := res.TypedSpec().Value.GetFeatures().GetHostedControlPlane()
+		if hostedCPConfig == nil {
+			// No hosted control plane configured
+			return nil
+		}
+
+		// Validate that management cluster ID is provided
+		if hostedCPConfig.ManagementClusterId == "" {
+			return errors.New("management cluster ID must be specified for hosted control plane")
+		}
+
+		// Validate that cluster is not using itself as management cluster
+		if hostedCPConfig.ManagementClusterId == res.Metadata().ID() {
+			return errors.New("cluster cannot use itself as management cluster")
+		}
+
+		// Validate that the management cluster exists
+		_, err := safe.StateGet[*omni.Cluster](ctx, st, omni.NewCluster(resources.DefaultNamespace, hostedCPConfig.ManagementClusterId).Metadata())
+		if err != nil {
+			if state.IsNotFoundError(err) {
+				return fmt.Errorf("management cluster %q does not exist", hostedCPConfig.ManagementClusterId)
+			}
+
+			return fmt.Errorf("error checking management cluster: %w", err)
+		}
+
+		return nil
+	}
+
 	return []validated.StateOption{
 		validated.WithCreateValidations(validated.NewCreateValidationForType(func(ctx context.Context, res *omni.Cluster, _ ...state.CreateOption) error {
 			var multiErr error
@@ -151,6 +181,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			}
 
 			if err := validateEmbeddedDiscoveryServiceSetting(nil, res); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateHostedControlPlane(ctx, res); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 
@@ -209,6 +243,10 @@ func clusterValidationOptions(st state.State, etcdBackupConfig config.EtcdBackup
 			}
 
 			if err := validateEmbeddedDiscoveryServiceSetting(existingRes, newRes); err != nil {
+				multiErr = multierror.Append(multiErr, err)
+			}
+
+			if err := validateHostedControlPlane(ctx, newRes); err != nil {
 				multiErr = multierror.Append(multiErr, err)
 			}
 
@@ -396,14 +434,22 @@ func machineSetValidationOptions(st state.State, etcdBackupStoreFactory store.Fa
 			return fmt.Errorf("machine set must have either %q or %q label", omni.LabelControlPlaneRole, omni.LabelWorkerRole)
 		}
 
-		if isControlPlane && oldRes == nil { // creating a new control plane machine set
-			bootstrapStatus, err := safe.StateGetByID[*omni.ClusterBootstrapStatus](ctx, st, clusterName)
-			if err != nil && !state.IsNotFoundError(err) {
-				return fmt.Errorf("error getting cluster bootstrap status: %w", err)
+		if isControlPlane {
+			// Check if cluster is using hosted control plane
+			hostedCPConfig := cluster.TypedSpec().Value.GetFeatures().GetHostedControlPlane()
+			if hostedCPConfig != nil && hostedCPConfig.ManagementClusterId != "" {
+				return errors.New("cannot create control plane machine set for cluster using hosted control plane")
 			}
 
-			if bootstrapStatus != nil && bootstrapStatus.TypedSpec().Value.GetBootstrapped() {
-				return errors.New("adding control plane machine set to an already bootstrapped cluster is not allowed")
+			if oldRes == nil { // creating a new control plane machine set
+				bootstrapStatus, err := safe.StateGetByID[*omni.ClusterBootstrapStatus](ctx, st, clusterName)
+				if err != nil && !state.IsNotFoundError(err) {
+					return fmt.Errorf("error getting cluster bootstrap status: %w", err)
+				}
+
+				if bootstrapStatus != nil && bootstrapStatus.TypedSpec().Value.GetBootstrapped() {
+					return errors.New("adding control plane machine set to an already bootstrapped cluster is not allowed")
+				}
 			}
 		}
 

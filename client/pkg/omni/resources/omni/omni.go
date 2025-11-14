@@ -55,6 +55,8 @@ func init() {
 	registry.MustRegisterResource(InfraProviderCombinedStatusType, &InfraProviderCombinedStatus{})
 	registry.MustRegisterResource(InstallationMediaType, &InstallationMedia{})
 	registry.MustRegisterResource(ControlPlaneStatusType, &ControlPlaneStatus{})
+	registry.MustRegisterResource(HostedControlPlaneType, &HostedControlPlane{})
+	registry.MustRegisterResource(HostedControlPlaneStatusType, &HostedControlPlaneStatus{})
 	registry.MustRegisterResource(KubeconfigType, &Kubeconfig{})
 	registry.MustRegisterResource(KubernetesNodeAuditResultType, &KubernetesNodeAuditResult{})
 	registry.MustRegisterResource(KubernetesStatusType, &KubernetesStatus{})

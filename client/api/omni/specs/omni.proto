@@ -287,12 +287,21 @@ message TalosConfigSpec {
 // Cluster describes a Talos cluster.
 message ClusterSpec {
   message Features {
+    // HostedControlPlane configures this cluster to use a hosted control plane.
+    message HostedControlPlane {
+      // ManagementClusterId is the ID of the cluster that hosts this cluster's control plane.
+      string management_cluster_id = 1;
+    }
+
     // EnableWorkloadProxy enables workload proxy.
     bool enable_workload_proxy = 1;
     // DiskEncryption enables disk encryption on all nodes.
     bool disk_encryption = 2;
     // UseEmbeddedDiscoveryService enables the embedded discovery service.
     bool use_embedded_discovery_service = 3;
+    // HostedControlPlane configures a hosted control plane for this cluster.
+    // When set, this cluster will not run its own control plane nodes.
+    HostedControlPlane hosted_control_plane = 4;
   }
 
   // InstallImage the installer image to use.
@@ -1442,4 +1451,53 @@ message InfraProviderCombinedStatusSpec {
 
 message MachineConfigDiffSpec {
   string diff = 1;
+}
+
+// HostedControlPlaneSpec describes a hosted control plane running in a management cluster.
+message HostedControlPlaneSpec {
+  // WorkloadClusterId is the ID of the workload cluster that this control plane serves.
+  string workload_cluster_id = 1;
+
+  // ManagementClusterId is the ID of the management cluster where this control plane runs.
+  string management_cluster_id = 2;
+
+  // TalosVersion is the Talos version to use for the control plane.
+  string talos_version = 3;
+
+  // KubernetesVersion is the Kubernetes version to use for the control plane.
+  string kubernetes_version = 4;
+
+  // Replicas is the number of control plane replicas to run.
+  uint32 replicas = 5;
+}
+
+// HostedControlPlaneStatusSpec describes the status of a hosted control plane.
+message HostedControlPlaneStatusSpec {
+  enum Phase {
+    PHASE_UNKNOWN = 0;
+    PHASE_PENDING = 1;
+    PHASE_PROVISIONING = 2;
+    PHASE_READY = 3;
+    PHASE_FAILED = 4;
+    PHASE_SCALING = 5;
+    PHASE_UPGRADING = 6;
+  }
+
+  // Phase is the current phase of the hosted control plane.
+  Phase phase = 1;
+
+  // Ready indicates if the hosted control plane is ready to serve requests.
+  bool ready = 2;
+
+  // Endpoint is the Kubernetes API endpoint for the hosted control plane.
+  string endpoint = 3;
+
+  // Replicas is the number of control plane replicas.
+  uint32 replicas = 4;
+
+  // ReadyReplicas is the number of ready control plane replicas.
+  uint32 ready_replicas = 5;
+
+  // Message provides additional information about the current state.
+  string message = 6;
 }

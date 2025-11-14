@@ -51,6 +51,8 @@ var (
 		omni.EtcdAuditResultType,
 		omni.EtcdBackupStatusType,
 		omni.EtcdManualBackupType,
+		omni.HostedControlPlaneType,
+		omni.HostedControlPlaneStatusType,
 		omni.ImportedClusterSecretsType,
 	})
 
@@ -393,6 +395,8 @@ func filterAccess(ctx context.Context, access state.Access) error {
 		omni.ClusterTaintType,
 		omni.ConfigPatchType,
 		omni.ControlPlaneStatusType,
+		omni.HostedControlPlaneType,
+		omni.HostedControlPlaneStatusType,
 		omni.DiscoveryAffiliateDeleteTaskType,
 		omni.KubernetesNodeAuditResultType,
 		omni.ExposedServiceType,
@@ -563,6 +567,7 @@ func filterAccessByType(access state.Access) error {
 		omni.ClusterUUIDType,
 		omni.ClusterWorkloadProxyStatusType,
 		omni.ControlPlaneStatusType,
+		omni.HostedControlPlaneStatusType,
 		omni.DiscoveryAffiliateDeleteTaskType,
 		omni.KubernetesNodeAuditResultType,
 		omni.ExposedServiceType,
